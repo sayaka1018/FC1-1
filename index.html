@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mina and the Quiet Chicken House - Flashcards</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        /* 黄金比 3:4 カードスタイルの固定 */
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .animate-spin-custom { animation: spin 1s linear infinite; }
+        
+        body { margin: 0; padding: 0; overflow-x: hidden; background-color: #f8fafc; font-family: sans-serif; }
+        #root { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback, useRef } = React;
+
+        const Icon = ({ name, className = "w-6 h-6" }) => {
+            const icons = {
+                Volume2: (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                    </svg>
+                ),
+                Check: (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                        <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                ),
+                X: (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                ),
+                RotateCcw: (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                        <polyline points="3 3 3 8 8 8" />
+                    </svg>
+                ),
+                Play: (
+                    <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+                        <polygon points="5 3 19 12 5 21 5 3" />
+                    </svg>
+                ),
+                Award: (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                        <circle cx="12" cy="8" r="7" />
+                        <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" />
+                    </svg>
+                )
+            };
+            return icons[name] || null;
+        };
+
+        const VOCAB_LIST = [
+            { word: "have", translation: "持っている", example: "We don’t have any tools, but we can fix it.", exampleTranslation: "私たちは道具を持っていませんが、それを修理することはできます。" },
+            { word: "can", translation: "〜できる", example: "You and I can do it!", exampleTranslation: "あなたと私ならできます！" },
+            { word: "make", translation: "作る", example: "Mina makes a bowl of soup.", exampleTranslation: "ミナは一杯のスープを作ります。" },
+            { word: "play", translation: "遊ぶ", example: "Many children play there.", exampleTranslation: "たくさんの子供たちがそこで遊んでいます。" },
+            { word: "help", translation: "助ける", example: "You always help me.", exampleTranslation: "あなたはいつも私を助けてくれます。" },
+            { word: "smile", translation: "微笑む", example: "She smiles.", exampleTranslation: "彼女は微笑みます。" },
+            { word: "sit", translation: "座る", example: "Mina sits quietly.", exampleTranslation: "ミナは静かに座ります。" },
+            { word: "together", translation: "一緒に", example: "They look at the toy together.", exampleTranslation: "彼らは一緒におもちゃを見ます。" },
+            { word: "shop", translation: "店", example: "They visit a toy shop.", exampleTranslation: "彼らは玩具店を訪れます。" },
+            { word: "man", translation: "男の人", example: "The man looks at the robot and says,", exampleTranslation: "その男性はロボットを見て言います。" },
+            { word: "mother", translation: "母", example: "A mother nearby says, “The toy shop sells new robots like that one.”", exampleTranslation: "近くにいた母親が「あの玩具店ではあのような新しいロボットを売っているわ」と言います。" },
+            { word: "girl", translation: "女の子", example: "Mina is a junior-high-school girl.", exampleTranslation: "ミナは中学生の女の子です。" },
+            { word: "child", translation: "子供", example: "Many children play there.", exampleTranslation: "たくさんの子供たちがそこで遊んでいます。" },
+            { word: "rabbit", translation: "うさぎ", example: "She plays in a room with her rabbit, Poki.", exampleTranslation: "彼女はうさぎのポキと一緒に部屋で遊びます。" },
+            { word: "head", translation: "頭", example: "She adds, patting Poki’s head.", exampleTranslation: "彼女はポキの頭を撫でながら付け加えます。" },
+            { word: "arm", translation: "腕", example: "Oh no! Its arm is broken.", exampleTranslation: "大変！腕が壊れています。" },
+            { word: "shoe", translation: "靴", example: "Those shoes give me an idea.", exampleTranslation: "それらの靴が私にアイデアをくれます。" },
+            { word: "bus", translation: "バス", example: "He brings some stories from old magazines and toy buses.", exampleTranslation: "彼は古い雑誌の物語や、おもちゃのバスを持ってきます。" },
+            { word: "ball", translation: "ボール", example: "That one is your ball.", exampleTranslation: "あれはあなたのボールです。" },
+            { word: "toy", translation: "おもちゃ", example: "Can I borrow this toy as a sample?", exampleTranslation: "このおもちゃを見本として借りてもいいですか？" },
+            { word: "soup", translation: "スープ", example: "To rest, Mina makes a bowl of soup.", exampleTranslation: "休むために、ミナは一杯のスープを作ります。" },
+            { word: "glass", translation: "グラス", example: "Poki brings a glass of milk.", exampleTranslation: "ポキは一杯の牛乳を持ってきます。" },
+            { word: "milk", translation: "牛乳", example: "Poki brings a glass of milk.", exampleTranslation: "ポキは一杯の牛乳を持ってきます。" },
+            { word: "paper", translation: "紙", example: "Mina cuts paper and ties it with the rope.", exampleTranslation: "ミナは紙を切り、ロープで結びます。" },
+            { word: "magazine", translation: "雑誌", example: "He brings some stories from old magazines.", exampleTranslation: "彼は古い雑誌の物語を持ってきます。" },
+            { word: "idea", translation: "アイディア", example: "Those shoes give me an idea.", exampleTranslation: "それらの靴が私にアイデアをくれます。" },
+            { word: "home", translation: "家", example: "Back home, Mina cuts paper and ties it with the rope.", exampleTranslation: "家に戻ると、ミナは紙を切り、ロープで結びます。" },
+            { word: "park", translation: "公園", example: "One week later, they go to the park.", exampleTranslation: "一週間後、彼らは公園に行きます。" },
+            { word: "room", translation: "部屋", example: "She plays in a room with her rabbit, Poki.", exampleTranslation: "彼女はうさぎのポキと一緒に部屋で遊びます。" },
+            { word: "classroom", translation: "教室", example: "She writes in the classroom papers.", exampleTranslation: "彼女は教室の紙に書きます。" },
+            { word: "week", translation: "週", example: "Maybe come back next week.", exampleTranslation: "たぶん来週また来てください。" },
+            { word: "morning", translation: "朝", example: "It is Sunday morning.", exampleTranslation: "日曜日の朝です。" },
+            { word: "night", translation: "夜", example: "That night, Mina sits quietly.", exampleTranslation: "その日の夜、ミナは静かに座ります。" },
+            { word: "again", translation: "もう一度", example: "The next day, they visit the shop again.", exampleTranslation: "翌日、彼らは再びその店を訪れます。" },
+            { word: "there", translation: "そこ", example: "Many children play there.", exampleTranslation: "たくさんの子供たちがそこで遊んでいます。" },
+            { word: "new", translation: "新しい", example: "Now the robot has new arms.", exampleTranslation: "今やそのロボットには新しい腕があります。" },
+            { word: "sad", translation: "悲しい", example: "Mina feels sad, but her rabbit has an idea.", exampleTranslation: "ミナは悲しく感じますが、彼女のうさぎにはアイデアがあります。" },
+            { word: "something", translation: "何か", example: "My dream is to make something famous.", exampleTranslation: "私の夢は何か有名なものを作ることです。" },
+            { word: "famous", translation: "有名な", example: "My dream is to make something famous.", exampleTranslation: "私の夢は何か有名なものを作ることです。" },
+            { word: "everyone", translation: "みんな", example: "Everyone has two or three robots like ours!", exampleTranslation: "みんな私たちのと同じようなロボットを2、3台持っています！" },
+            { word: "now", translation: "今", example: "It started with us, and now it belongs to them.", exampleTranslation: "それは私たちから始まり、今は彼らのものです。" },
+            { word: "feel", translation: "感じる", example: "Mina feels sad.", exampleTranslation: "ミナは悲しく感じます。" },
+            { word: "love", translation: "愛", example: "They feel much love in their hearts.", exampleTranslation: "彼らは心の中にたくさんの愛を感じています。" },
+            { word: "always", translation: "いつも", example: "You always help me.", exampleTranslation: "あなたはいつも私を助けてくれます。" },
+            { word: "mine", translation: "私のもの", example: "This idea is mine, but the hard work is hers.", exampleTranslation: "このアイデアは私のものですが、頑張ったのは彼女です。" },
+            { word: "robot", translation: "ロボット", example: "The man watches their robot move.", exampleTranslation: "その男性は彼らのロボットが動くのを見ています。" },
+            { word: "sell", translation: "売る", example: "The toy shop sells new robots like that one.", exampleTranslation: "あの玩具店ではあのような新しいロボットを売っています。" },
+            { word: "visit", translation: "訪ねる", example: "The next day, they visit the shop again.", exampleTranslation: "翌日、彼らは再びその店を訪れます。" },
+            { word: "like", translation: "〜のような", example: "Everyone has two or three robots like ours!", exampleTranslation: "みんな私たちのと同じようなロボットを2、3台持っています！" },
+            { word: "dream", translation: "夢", example: "There is still room in her heart for new dreams.", exampleTranslation: "彼女の心にはまだ新しい夢のための余裕があります。" },
+            { word: "Sunday", translation: "日曜日", example: "It is Sunday morning.", exampleTranslation: "日曜日の朝です。" },
+            { word: "look at ~", translation: "〜を見る", example: "They look at the toy together.", exampleTranslation: "彼らは一緒におもちゃを見ます。" },
+            { word: "go to ~", translation: "〜へ行く", example: "One week later, they go to a park.", exampleTranslation: "一週間後、彼らは公園に行きます。" },
+            { word: "come back", translation: "戻ってくる", example: "Maybe come back next week.", exampleTranslation: "たぶん来週また来てください。" },
+            { word: "next day", translation: "次の日", example: "The next day, they visit the shop again.", exampleTranslation: "翌日、彼らは再びその店を訪れます。" },
+            { word: "a glass of ~", translation: "グラス一杯の〜", example: "Poki brings a glass of milk.", exampleTranslation: "ポキは一杯の牛乳を持ってきます。" }
+        ];
+
+        const App = () => {
+            const [sessionCards, setSessionCards] = useState([]);
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [isFlipped, setIsFlipped] = useState(false);
+            const [isFinished, setIsFinished] = useState(false);
+            const [learnedCount, setLearnedCount] = useState(0);
+            const [isStarted, setIsStarted] = useState(false);
+            const selectedVoiceRef = useRef(null);
+
+            // 女性の英語ボイスを特定して保持する
+            const pickBestFemaleVoice = useCallback(() => {
+                const voices = window.speechSynthesis.getVoices();
+                if (!voices.length) return;
+
+                // 優先度の高い女性ボイスキーワード
+                const femaleKeywords = ['samantha', 'zira', 'karen', 'google us english', 'victoria', 'moira', 'tessa', 'veena', 'meera'];
+                // 除外したい男性名キーワード
+                const maleExclusions = ['david', 'mark', 'daniel', 'guy', 'male'];
+
+                const englishVoices = voices.filter(v => v.lang.startsWith('en'));
+                
+                // 1. キーワードに合致し、かつ男性リストにないものを探す
+                let best = englishVoices.find(v => {
+                    const name = v.name.toLowerCase();
+                    return femaleKeywords.some(key => name.includes(key)) && !maleExclusions.some(mKey => name.includes(mKey));
+                });
+
+                // 2. 見つからない場合、単に男性名を含まないものを探す
+                if (!best) {
+                    best = englishVoices.find(v => !maleExclusions.some(mKey => v.name.toLowerCase().includes(mKey)));
+                }
+
+                // 3. それでもダメなら最初の英語ボイス
+                if (!best) best = englishVoices[0];
+
+                selectedVoiceRef.current = best;
+                console.log("Selected Female Voice Candidate:", best?.name);
+            }, []);
+
+            useEffect(() => {
+                pickBestFemaleVoice();
+                if (window.speechSynthesis.onvoiceschanged !== undefined) {
+                    window.speechSynthesis.onvoiceschanged = pickBestFemaleVoice;
+                }
+            }, [pickBestFemaleVoice]);
+
+            const speakText = (text) => {
+                if (!window.speechSynthesis) return;
+                window.speechSynthesis.cancel();
+
+                const utterance = new SpeechSynthesisUtterance(text);
+                
+                // 特定したボイスを適用
+                if (selectedVoiceRef.current) {
+                    utterance.voice = selectedVoiceRef.current;
+                } else {
+                    utterance.lang = 'en-US';
+                }
+
+                // 基本設定
+                utterance.rate = 0.88; 
+                // ピッチをさらに上げて確実に女性トーンにする
+                utterance.pitch = 1.35; 
+                
+                window.speechSynthesis.speak(utterance);
+            };
+
+            const startSession = useCallback(() => {
+                const shuffled = [...VOCAB_LIST].sort(() => Math.random() - 0.5);
+                setSessionCards(shuffled);
+                setCurrentIndex(0);
+                setIsFlipped(false);
+                setIsFinished(false);
+                setLearnedCount(0);
+                setIsStarted(true);
+                
+                // ブラウザの音声制限を解除
+                const dummy = new SpeechSynthesisUtterance("");
+                window.speechSynthesis.speak(dummy);
+            }, []);
+
+            const next = (isCorrect) => {
+                if (isCorrect) {
+                    setLearnedCount(prev => prev + 1);
+                    if (currentIndex + 1 >= sessionCards.length) setIsFinished(true);
+                    else { setCurrentIndex(prev => prev + 1); setIsFlipped(false); }
+                } else {
+                    const card = sessionCards[currentIndex];
+                    const nextList = [...sessionCards];
+                    nextList.splice(currentIndex, 1);
+                    nextList.splice(Math.min(currentIndex + 2, nextList.length), 0, card);
+                    setSessionCards(nextList);
+                    setIsFlipped(false);
+                }
+            };
+
+            if (!isStarted) {
+                return (
+                    <div className="bg-white p-8 rounded-[2rem] shadow-xl max-w-sm w-full text-center border-b-8 border-indigo-200">
+                        <div className="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg rotate-3">
+                            <Icon name="Play" className="text-white w-10 h-10" />
+                        </div>
+                        <h1 className="text-2xl font-black text-indigo-900 mb-2 leading-tight tracking-tighter uppercase">Mina & The Chickens</h1>
+                        <div className="text-gray-500 mb-8 space-y-2 text-sm">
+                            <p className="font-bold text-indigo-600">Mina and the Quiet Chicken House</p>
+                            <p>ストーリーに出てきた単語・熟語を復習しましょう。</p>
+                            <p className="text-[10px] bg-slate-100 p-2 rounded-lg leading-relaxed text-slate-400">
+                                わからないものは、裏面の意味を確認し、マスターしましょう！
+                            </p>
+                        </div>
+                        <button onClick={startSession} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 px-6 rounded-2xl transition-all shadow-md active:scale-95 text-lg">学習をはじめる</button>
+                    </div>
+                );
+            }
+
+            if (isFinished) {
+                return (
+                    <div className="bg-white p-10 rounded-[2.5rem] shadow-xl max-w-sm w-full text-center border-b-8 border-emerald-200">
+                        <Icon name="Award" className="w-20 h-20 text-yellow-400 mx-auto mb-4" />
+                        <h2 className="text-3xl font-black mb-2 leading-none">よくやった！</h2>
+                        <p className="text-gray-400 font-bold uppercase tracking-widest text-xs mb-6">Course Completed</p>
+                        <div className="bg-indigo-50 rounded-3xl p-6 mb-8 text-4xl font-black text-indigo-600">
+                            {learnedCount} / {VOCAB_LIST.length}
+                        </div>
+                        <button onClick={startSession} className="w-full bg-indigo-600 text-white font-black py-4 rounded-2xl shadow-lg active:scale-95 text-lg">もう一度挑戦</button>
+                    </div>
+                );
+            }
+
+            const card = sessionCards[currentIndex];
+
+            return (
+                <div className="w-full max-w-sm px-4">
+                    <div className="flex justify-between items-end mb-2 px-2">
+                        <div className="flex flex-col">
+                            <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Progress</span>
+                            <span className="text-lg font-black text-indigo-900 leading-none">{currentIndex + 1} <span className="text-xs text-gray-300">/ {sessionCards.length}</span></span>
+                        </div>
+                        <button onClick={() => setIsStarted(false)} className="text-gray-300 hover:text-indigo-500 transition-colors">
+                            <Icon name="RotateCcw" className="w-5 h-5" />
+                        </button>
+                    </div>
+                    <div className="h-2 w-full bg-gray-200 rounded-full mb-6 overflow-hidden shadow-inner">
+                        <div className="h-full bg-indigo-500 transition-all duration-700 ease-out" style={{ width: `${((currentIndex + 1) / sessionCards.length) * 100}%` }}></div>
+                    </div>
+
+                    <div className="perspective-1000">
+                        <div onClick={() => setIsFlipped(!isFlipped)} className={`relative w-full aspect-[3/4] transition-all duration-500 transform-style-3d cursor-pointer ${isFlipped ? 'rotate-y-180' : ''}`}>
+                            <div className="absolute inset-0 bg-white rounded-[2.5rem] shadow-xl flex flex-col items-center justify-center p-8 backface-hidden border-b-8 border-indigo-100">
+                                <span className="absolute top-8 left-10 text-indigo-50 text-5xl font-black select-none">EN</span>
+                                <h3 className="text-4xl font-black text-indigo-600 text-center break-words px-2 tracking-tighter leading-tight">{card?.word}</h3>
+                                <div className="mt-10 flex items-center gap-2 bg-slate-50 px-4 py-2 rounded-full border border-slate-100 animate-pulse">
+                                    <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full"></div>
+                                    <span className="text-[10px] font-black text-gray-300 uppercase tracking-widest">Tap to reveal</span>
+                                </div>
+                            </div>
+
+                            <div className="absolute inset-0 bg-white rounded-[2.5rem] shadow-xl flex flex-col p-8 backface-hidden rotate-y-180 border-b-8 border-pink-100 overflow-hidden">
+                                <div className="flex items-center justify-between mb-4">
+                                    <span className="px-3 py-1 bg-pink-50 text-pink-500 text-[10px] font-black rounded-full uppercase tracking-widest">Answer</span>
+                                    <button onClick={(e) => { e.stopPropagation(); speakText(card.word); }} className="p-3 bg-indigo-50 rounded-2xl text-indigo-600 active:scale-90 transition-all shadow-sm">
+                                        <Icon name="Volume2" className="w-6 h-6" />
+                                    </button>
+                                </div>
+                                <h3 className="text-2xl font-black text-gray-800 leading-tight mb-1">{card?.word}</h3>
+                                <p className="text-2xl font-black text-pink-500 mb-6 tracking-tight">{card?.translation}</p>
+                                <div className="flex-1 overflow-y-auto bg-slate-50 rounded-[1.5rem] p-5 border border-slate-100 relative min-h-0 shadow-inner group">
+                                    <button onClick={(e) => { e.stopPropagation(); speakText(card.example); }} className="absolute top-4 right-4 text-slate-400 hover:text-indigo-600 transition-colors">
+                                        <Icon name="Volume2" className="w-5 h-5" />
+                                    </button>
+                                    <p className="text-indigo-600 font-bold text-sm mb-2 leading-tight pr-8 italic">"{card?.example}"</p>
+                                    <p className="text-gray-500 text-[11px] leading-snug font-medium">{card?.exampleTranslation}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex gap-4 mt-8 px-1">
+                        <button onClick={(e) => { e.stopPropagation(); next(false); }} className="flex-1 bg-white hover:bg-red-50 text-red-500 border-2 border-red-50 font-black py-4 rounded-2xl shadow-sm active:scale-95 transition-all flex items-center justify-center gap-2 group">
+                            <Icon name="X" className="w-5 h-5 group-hover:scale-125 transition-transform" />
+                            <span className="text-sm">まだ</span>
+                        </button>
+                        <button onClick={(e) => { e.stopPropagation(); next(true); }} className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 rounded-2xl shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 group">
+                            <Icon name="Check" className="w-5 h-5 group-hover:scale-125 transition-transform" />
+                            <span className="text-sm">覚えた！</span>
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
